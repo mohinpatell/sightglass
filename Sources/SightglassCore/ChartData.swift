@@ -53,8 +53,8 @@ public let chipName = "Graphics and memory"
 
 /// Shapes history for the energy chart. The stack adds up to the whole machine's
 /// draw, and every band says what it is: the apps using the most CPU energy, the
-/// rest of the apps together, the chip's graphics and memory, and the hardware no
-/// app can be blamed for (the screen, anything plugged into the ports, losses).
+/// rest of the apps together, the chip's graphics and memory, the built-in screen's
+/// backlight, and the hardware no app can be blamed for (ports, storage, losses).
 public func energyChartPoints(history: [Snapshot], bucketSeconds: TimeInterval = 5, topApps: Int = 4)
     -> (apps: [String], points: [ChartPoint])
 {
@@ -84,8 +84,9 @@ public func energyChartPoints(history: [Snapshot], bucketSeconds: TimeInterval =
         let allApps = average { snap in snap.apps.reduce(0) { $0 + $1.watts } }
         points.append(ChartPoint(time: time, app: otherAppsName, cores: max(0, allApps - named)))
         points.append(ChartPoint(time: time, app: chipName, cores: average { ($0.power?.gpu ?? 0) + ($0.power?.memory ?? 0) }))
+        points.append(ChartPoint(time: time, app: displayName, cores: average(\.backlightWatts)))
         points.append(ChartPoint(time: time, app: restName, cores: average(\.restWatts)))
     }
-    return (names + [otherAppsName, chipName, restName], points)
+    return (names + [otherAppsName, chipName, displayName, restName], points)
 }
 

@@ -59,7 +59,13 @@ public final class PowerReader {
     }
 
     private static func isWanted(_ name: String) -> Bool {
-        name == "CPU Energy" || name == "GPU Energy" || name.hasPrefix("DRAM")
+        name == "CPU Energy" || name == "GPU Energy" || isMemory(name)
+    }
+
+    /// The memory chips (DRAM), the memory controller (DCS) and the memory cache
+    /// controller (AMCC). Each reports its own counter, and together they are memory power.
+    static func isMemory(_ name: String) -> Bool {
+        name.hasPrefix("DRAM") || name.hasPrefix("DCS") || name.hasPrefix("AMCC")
     }
 
     /// Returns nil on the first call, which only records a baseline.
@@ -87,7 +93,7 @@ public final class PowerReader {
             default: continue
             }
             let joules = Double(IOReportSimpleGetIntegerValue(channel, 0)) / perJoule
-            if name.hasPrefix("DRAM") { memory += joules } else if name == "CPU Energy" { cpu += joules } else { gpu += joules }
+            if Self.isMemory(name) { memory += joules } else if name == "CPU Energy" { cpu += joules } else { gpu += joules }
         }
         let seconds = Double(now - previousTime) / 1e9
         return ComponentPower(cpu: cpu / seconds, gpu: gpu / seconds, memory: memory / seconds)
@@ -166,7 +172,8 @@ func batteryState(fromRegistry entry: [String: Any]) -> BatteryState? {
 
 /// Reads live power figures from the System Management Controller, which updates
 /// them about once a second. The key names are undocumented: `PSTR` is the whole
-/// machine's draw and `PDTR` is what the chargers deliver, both in watts.
+/// machine's draw, `PDTR` is what the chargers deliver and `PDBR` is the built-in
+/// screen's backlight, all in watts.
 public final class SMCPowerReader {
     /// The 80 byte structure the AppleSMC driver takes and returns.
     private struct KeyData {
@@ -206,10 +213,12 @@ public final class SMCPowerReader {
 
     deinit { IOServiceClose(connection) }
 
-    public func read() -> (systemWatts: Double, adapterWatts: Double)? {
+    /// `displayWatts` is nil on a Mac without a built-in screen.
+    public func read() -> (systemWatts: Double, adapterWatts: Double, displayWatts: Double?)? {
         guard let system = float("PSTR"), let adapter = float("PDTR"),
               system.isFinite, adapter.isFinite, system > 0 else { return nil }
-        return (Double(system), Double(max(adapter, 0)))
+        let display = float("PDBR").flatMap { $0.isFinite ? Double(max($0, 0)) : nil }
+        return (Double(system), Double(max(adapter, 0)), display)
     }
 
     private static func code(_ name: String) -> UInt32 {

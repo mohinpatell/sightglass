@@ -37,6 +37,22 @@ private func energySnapshot(_ t: Double, onBattery: Bool, percent: Int = 80) -> 
     #expect(abs(parts.values.reduce(0, +) - 20) < 1e-9)
 }
 
+@Test func backlightIsItsOwnPartOfTheDraw() {
+    let sample = RawSample(totalCores: 1, processes: [], sawEveryProcess: true)
+    let snap = snapshot(from: sample, at: Date(), power: ComponentPower(cpu: 6, gpu: 1, memory: 2),
+                        battery: battery(onBattery: true), displayWatts: 1.5)
+    #expect(snap.backlightWatts == 1.5)
+    #expect(snap.restWatts == 9.5)  // 20 - 6 cpu - 1 gpu - 2 memory - 1.5 backlight
+    let parts = Dictionary(uniqueKeysWithValues: snap.energyBreakdown.map { ($0.name, $0.watts) })
+    #expect(parts[displayName] == 1.5)
+    #expect(abs(parts.values.reduce(0, +) - 20) < 1e-9)
+}
+
+@Test func memoryCountsTheControllerAndCache() {
+    #expect(["DRAM0", "DCS0", "AMCC0", "DCS1"].allSatisfy(PowerReader.isMemory))
+    #expect(!["GPU Energy", "ANE0", "CPU Energy"].contains(where: PowerReader.isMemory))
+}
+
 @Test func withoutABatteryTheDrawIsWhatTheChipReports() {
     let sample = RawSample(totalCores: 1, processes: [], sawEveryProcess: true)
     let snap = snapshot(from: sample, at: Date(), power: ComponentPower(cpu: 6, gpu: 1, memory: 2))
@@ -111,9 +127,10 @@ private func energySnapshot(_ t: Double, onBattery: Bool, percent: Int = 80) -> 
 @Test func energyChartNamesEveryBandAndAddsUpToTheDraw() {
     let history = [energySnapshot(100, onBattery: true), energySnapshot(101, onBattery: true)]
     let (bands, points) = energyChartPoints(history: history, topApps: 1)
-    #expect(bands == ["Brave Browser", otherAppsName, chipName, restName])
-    // 4 W for Brave, 2 W of other CPU energy, 3 W of graphics and memory, 11 W of hardware.
-    #expect(points.map(\.cores) == [4, 2, 3, 11])
+    #expect(bands == ["Brave Browser", otherAppsName, chipName, displayName, restName])
+    // 4 W for Brave, 2 W of other CPU energy, 3 W of graphics and memory, no backlight
+    // reading, 11 W of hardware.
+    #expect(points.map(\.cores) == [4, 2, 3, 0, 11])
     #expect(points.map(\.cores).reduce(0, +) == 20)
 }
 

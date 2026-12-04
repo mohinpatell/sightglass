@@ -84,9 +84,11 @@ rm -rf ~/Library/Application\ Support/Sightglass
   so 100% means every core is busy. The panel header also shows the per core figure
   it comes from, such as "475% of 1200%" on a 12 core Mac.
 - **Watts per app are CPU energy only.** Graphics, memory and the screen are shown
-  as totals, because nothing reports them per app. "Screen and rest" is hardware no
-  app can be blamed for: the screen, anything plugged into the ports, Wi-Fi, storage
-  and power lost in conversion.
+  as totals, because nothing reports them per app. Memory includes the memory
+  controller and cache, not just the memory chips. "Built-in display" is the
+  screen's backlight. "Other hardware" is what no sensor reports: the screen's
+  electronics, anything plugged into the ports, Wi-Fi, storage and power lost in
+  conversion.
 - **Plugged in does not always mean charging.** If the Mac uses more than the
   charger supplies, the battery makes up the difference and the panel says so.
 - **Short lived commands are charged to whatever ran them.** A shell, a build tool

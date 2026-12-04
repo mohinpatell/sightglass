@@ -71,15 +71,19 @@ public struct Snapshot: Sendable {
     public let power: ComponentPower?
     public let battery: BatteryState?
     public let memory: MemoryState?
+    /// The built-in screen's backlight, in watts. Nil when it could not be read.
+    public let displayWatts: Double?
 
     public init(time: Date, totalCores: Double, apps: [AppUsage],
-                power: ComponentPower? = nil, battery: BatteryState? = nil, memory: MemoryState? = nil) {
+                power: ComponentPower? = nil, battery: BatteryState? = nil, memory: MemoryState? = nil,
+                displayWatts: Double? = nil) {
         self.time = time
         self.totalCores = totalCores
         self.apps = apps
         self.power = power
         self.battery = battery
         self.memory = memory
+        self.displayWatts = displayWatts
     }
 
     /// Whole machine draw. The battery controller's figure when there is one,
@@ -88,10 +92,17 @@ public struct Snapshot: Sendable {
         battery?.systemWatts ?? power.map { $0.cpu + $0.gpu + $0.memory }
     }
 
-    /// Draw that no chip counter covers: the display, storage, radios and losses.
+    /// The backlight's share of the whole draw. Zero when there is no whole draw to
+    /// take it from, so the parts still add up.
+    public var backlightWatts: Double {
+        guard battery?.systemWatts != nil, power != nil else { return 0 }
+        return displayWatts ?? 0
+    }
+
+    /// Draw that no counter covers: the screen's electronics, ports, storage, radios and losses.
     public var restWatts: Double {
         guard let system = battery?.systemWatts, let power else { return 0 }
-        return max(0, system - power.cpu - power.gpu - power.memory)
+        return max(0, system - power.cpu - power.gpu - power.memory - backlightWatts)
     }
 
     /// Everything drawing power, by name, adding up to `drawWatts`.
@@ -101,6 +112,7 @@ public struct Snapshot: Sendable {
             parts.append((graphicsName, power.gpu))
             parts.append((memoryName, power.memory))
         }
+        if backlightWatts > 0 { parts.append((displayName, backlightWatts)) }
         if restWatts > 0 { parts.append((restName, restWatts)) }
         return parts
     }
@@ -108,7 +120,8 @@ public struct Snapshot: Sendable {
 
 public let graphicsName = "Graphics"
 public let memoryName = "Memory"
-public let restName = "Screen and rest"
+public let displayName = "Built-in display"
+public let restName = "Other hardware"
 
 /// Label for CPU energy the chip measured but did not bill to a readable process:
 /// other users' processes, short lived ones, the kernel, and idle overhead. The
@@ -133,7 +146,8 @@ public let unidentifiedName = "Not yet identified"
 public let smallestListedMemory: UInt64 = 10 << 20
 
 public func snapshot(from sample: RawSample, at time: Date, power: ComponentPower? = nil,
-                     battery: BatteryState? = nil, memory: MemoryState? = nil) -> Snapshot {
+                     battery: BatteryState? = nil, memory: MemoryState? = nil,
+                     displayWatts: Double? = nil) -> Snapshot {
     var cores: [String: Double] = [:]
     var watts: [String: Double] = [:]
     for process in sample.processes {
@@ -158,5 +172,5 @@ public func snapshot(from sample: RawSample, at time: Date, power: ComponentPowe
     }
     .sorted { ($0.cores, $1.name) > ($1.cores, $0.name) }
     return Snapshot(time: time, totalCores: sample.totalCores, apps: apps, power: power,
-                    battery: battery, memory: memory)
+                    battery: battery, memory: memory, displayWatts: displayWatts)
 }

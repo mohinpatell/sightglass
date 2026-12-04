@@ -96,7 +96,8 @@ final class Monitor: ObservableObject {
             }
             let power = powerReader?.sample()
             guard let sample = sampler.sample() else { return }
-            let snap = snapshot(from: sample, at: now, power: power, battery: current, memory: readMemory())
+            let snap = snapshot(from: sample, at: now, power: power, battery: current, memory: readMemory(),
+                                displayWatts: live?.displayWatts)
             DispatchQueue.main.async { self?.apply(snap) }
         }
         timer.resume()

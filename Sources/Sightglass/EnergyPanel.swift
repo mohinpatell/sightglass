@@ -18,15 +18,15 @@ struct EnergyPanel: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Last 10 minutes").font(.headline)
                     let data = energyChartPoints(history: monitor.history, bucketSeconds: max(5, monitor.interval))
-                    // Apps get the bright colors. The last three bands are the same every time:
-                    // other apps, the chip's graphics and memory, and hardware no app controls.
+                    // Apps get the bright colors. The last four bands are the same every time: other
+                    // apps, the chip's graphics and memory, the backlight, and hardware no app controls.
                     let appColors: [Color] = [.blue, .orange, .green, .purple]
                     StackedChart(series: data.apps, points: data.points, scale: 1, unit: " W",
-                                 colors: Array(appColors.prefix(data.apps.count - 3)) + [.pink, .teal, .gray.opacity(0.5)],
+                                 colors: Array(appColors.prefix(data.apps.count - 4)) + [.pink, .teal, .yellow, .gray.opacity(0.5)],
                                  height: density.chartHeight)
                 }
                 ledgerSection
-                Text("App figures are CPU energy only. Screen and rest is hardware: the screen, anything plugged into the ports, Wi-Fi, storage and conversion losses.")
+                Text("App figures are CPU energy only. Built-in display is the screen's backlight. Other hardware is what no sensor reports: the screen's electronics, anything plugged into the ports, Wi-Fi, storage and conversion losses.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -42,7 +42,8 @@ struct EnergyPanel: View {
     private func nowSection(_ latest: Snapshot, power: ComponentPower, draw: Double) -> some View {
         let parts: [(name: String, watts: Double, color: Color)] = [
             ("CPU", power.cpu, .blue), (graphicsName, power.gpu, .green),
-            (memoryName, power.memory, .purple), (restName, latest.restWatts, .gray.opacity(0.5)),
+            (memoryName, power.memory, .purple), (displayName, latest.backlightWatts, .yellow),
+            (restName, latest.restWatts, .gray.opacity(0.5)),
         ]
         let apps = latest.apps.filter { $0.watts >= 0.0005 }.sorted { $0.watts > $1.watts }
         let top = apps.first?.watts ?? 1
